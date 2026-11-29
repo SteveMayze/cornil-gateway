@@ -8,7 +8,7 @@ It serves two Django apps over HTTPS:
 
 No other repository may contain Caddy configuration or write to the proxy's files.
 
-Since ADR 0005 this repository also owns the **shared platform** on the server: the `db` network and one PostgreSQL container with a database and login per app (`docs/postgres.md`). Built in Phase U1 and not yet deployed.
+Since ADR 0005 this repository also owns the **shared platform** on the server: the `db` network and one PostgreSQL container with a database and login per app (`docs/postgres.md`). Deployed in Phase U2 (2026-11-03). Both apps use it: parts-db (database `partsdb`) since 2026-11-08 and the Tax and Healthcare Tool (database `taxtool`) since 2026-11-29; their files live on `/u01`. The migration plan is closed: `docs/prompts/CLOSEOUT-2026-11-29.md`.
 
 **Status:** live. The gateway serves both apps on ports 80 and 443. Closing the old plain-HTTP ports is described in `docs/closing-plain-ports.md`; recovery in `docs/recovery.md`.
 

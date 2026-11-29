@@ -1,6 +1,6 @@
 # PostgreSQL on cornil: the shared database
 
-Status: **built, not deployed** (Phase U1). Decisions: ADR 0005 (scope, layout, contract) and ADR 0006 (mount guard, locale, version).
+Status: **live.** Built in Phase U1, deployed in U2 (2026-11-03, PostgreSQL 17.11). In use by parts-db (`partsdb`, since 2026-11-08) and the Tax and Healthcare Tool (`taxtool`, since 2026-11-29). Decisions: ADR 0005 (scope, layout, contract) and ADR 0006 (mount guard, locale, version).
 
 ## What this is, in plain words
 - **PostgreSQL** is a database program. Your apps keep their data in it instead of in a single file (SQLite). It is stricter and safer when several things write at once, and it can be backed up while it runs.
@@ -49,4 +49,6 @@ That is all. Nothing in this repo needs editing.
 - Offsite copy with restic: `docs/offsite-backup.md`. Disk health: `docs/disk-health.md`. Procedures: `docs/recovery.md` section 7.
 
 ## What was not verified (nothing has been run on the server)
+*Historical (Phase U1). Superseded: the unit was generated and started in U2 on 2026-11-03 and has run since; see `CLAUDE.md` decisions log.*
+
 The unit has been checked as text by the tests and as an Ansible playbook, but not yet translated by the server's Quadlet generator (`make quadlet-dryrun`, which the owner runs) and not started. Things that could still need a small adjustment on first start: the read-only root filesystem with the socket folder in memory, and the `UserNS=keep-id` mapping with the data folder. Phase U2 starts it for the first time, with a rehearsal first.
