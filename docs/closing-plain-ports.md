@@ -1,6 +1,8 @@
 # G3: closing the plain-HTTP ports 8888, 8889 and 8890
 
-**Status: proposal plus exact requests. Nothing in this file has been applied.** Measured today from a LAN device (the Mac): ports 80 and 443 answer (the gateway); 8888 (parts-db), 8889 (old rootful tax copy) and 8890 (rootless tax copy) also answer over plain HTTP. After the steps below only 80 and 443 (and 22 for SSH) answer.
+**Update 2026-11-29:** both apps now run rootless on the `gateway` network with their data on `/u01` and in PostgreSQL. The stale **rootful** Tax copy on 8889 (`/var/lib/tax-healthcare-tool`) is still there and still the owner's step (sudo; Tax repo `docs/podman-explained.md` section 7). Its data is not used by anything and was never migrated.
+
+**Status (original): proposal plus exact requests. Nothing in this file has been applied.** Measured today from a LAN device (the Mac): ports 80 and 443 answer (the gateway); 8888 (parts-db), 8889 (old rootful tax copy) and 8890 (rootless tax copy) also answer over plain HTTP. After the steps below only 80 and 443 (and 22 for SSH) answer.
 
 Why close them: the gateway is the only front door that gives you HTTPS. The old ports bypass it, send passwords and data unencrypted across your home network, and let anyone on it reach the apps directly.
 
