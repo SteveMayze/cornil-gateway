@@ -86,7 +86,7 @@ D=$tmp/std
 check "dump service: mount guard, runs the installed script, retention numbers from group_vars" "grep -q '^ExecStartPre=/usr/bin/mountpoint -q /u01\$' $D/pg-dump.service && grep -q '^ExecStart=%h/cornil-platform/bin/pg-dump.sh' $D/pg-dump.service && grep -q '^Environment=KEEP_DAILY=14\$' $D/pg-dump.service && grep -q '^Environment=KEEP_MONTHLY=12\$' $D/pg-dump.service && grep -q '^Environment=BACKUP_ROOT=/u01/data/backups/postgres\$' $D/pg-dump.service"
 check "dump timer: Persistent=true and a random delay" "grep -q '^Persistent=true' $D/pg-dump.timer && grep -q '^RandomizedDelaySec=' $D/pg-dump.timer && grep -q '^OnCalendar=' $D/pg-dump.timer"
 check "restic service: password only by Podman secret name, repository from a variable, no credential text" "grep -q -- '--secret restic-repo-password,type=mount' $D/restic-backup.service && grep -q 'RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password' $D/restic-backup.service && ! grep -E '^[^#]*(RESTIC_PASSWORD=|--password|AWS_SECRET_ACCESS_KEY=[A-Za-z0-9])' $D/restic-backup.service"
-check "restic service: every backed-up folder is mounted read-only, under /u01/data, nothing from the eMMC" "[ \"\$(grep -c -- '-v /u01/data/.*:ro' $D/restic-backup.service)\" = 3 ] && ! grep -E -- '-v (/home|%h)[^ ]*:/backup' $D/restic-backup.service"
+check "restic service: every backed-up folder is mounted read-only, under /u01/data, nothing from the eMMC" "[ \"\$(grep -c -- '-v /u01/data/.*:ro' $D/restic-backup.service)\" = 2 ] && ! grep -E -- '-v (/home|%h)[^ ]*:/backup' $D/restic-backup.service"
 check "restic service: mount guard, hardening, prune retention from group_vars" "grep -q '^ExecStartPre=/usr/bin/mountpoint -q /u01\$' $D/restic-backup.service && grep -q -- '--cap-drop=all' $D/restic-backup.service && grep -q -- '--security-opt=no-new-privileges' $D/restic-backup.service && grep -q -- 'forget --host cornil --tag cornil --prune --keep-daily 7 --keep-weekly 5 --keep-monthly 12' $D/restic-backup.service"
 check "restic service: no reachability check when restic_reachable_check is empty (the default)" "! grep -q '^ExecCondition=' $D/restic-backup.service"
 render "$tmp/reach" -e 'restic_reachable_check="nas.example.invalid 2222"'
@@ -103,26 +103,24 @@ if ! command -v caddy >/dev/null; then
   echo "  SKIP  caddy not installed locally (brew install caddy). Behaviour tests NOT run."; fail=1
 else
   render "$tmp/trial" -e gateway_http_port=18080 -e gateway_https_port=18443 \
-         -e tax_upstream=127.0.0.1:18882 -e partsdb_upstream=127.0.0.1:18881 \
+         -e tax_upstream=127.0.0.1:18882 \
          -e gateway_portal_dir=$tmp/trial/portal
   check "caddy validate (rendered Caddyfile)" "caddy validate --config $tmp/trial/Caddyfile --adapter caddyfile"
-  python3 -I scripts/echo_server.py 18881 parts-db & python3 -I scripts/echo_server.py 18882 tax &
+  python3 -I scripts/echo_server.py 18882 tax &
   XDG_DATA_HOME=$tmp/data XDG_CONFIG_HOME=$tmp/conf caddy run --config $tmp/trial/Caddyfile --adapter caddyfile >"$tmp/caddy.log" 2>&1 &
   for i in $(seq 1 40); do [ -s "$tmp/data/caddy/pki/authorities/local/root.crt" ] && curl -s -o /dev/null http://127.0.0.1:18080/ && break; sleep 0.5; done
   cert=$tmp/data/caddy/pki/authorities/local/root.crt
   c() { curl -s --cacert "$cert" --resolve cornil.fritz.box:18443:127.0.0.1 "$@"; }
   U=https://cornil.fritz.box:18443
   check "/ answers 200 text/html over HTTPS with the internal CA" "[ \"\$(c -o /dev/null -w '%{http_code} %{content_type}' $U/)\" = '200 text/html; charset=utf-8' ]"
-  check "/ is the portal page with links to both apps" "c $U/ | grep -q '<title>Cornil</title>' && c $U/ | grep -q 'href=\"/parts-db/\"' && c $U/ | grep -q 'href=\"/tax-healthcare/\"'"
+  check "/ is the portal page with a link to the tax app and none to the retired parts-db" "c $U/ | grep -q '<title>Cornil</title>' && c $U/ | grep -q 'href=\"/tax-healthcare/\"' && ! c $U/ | grep -q 'parts-db'"
   check "/ carries the security headers" "h=\$(c -I $U/ | tr -d '\\r' | tr 'A-Z' 'a-z'); echo \"\$h\" | grep -q '^x-content-type-options: nosniff' && echo \"\$h\" | grep -q '^referrer-policy: no-referrer' && echo \"\$h\" | grep -q '^content-security-policy: default-src .none.'"
   check "/index.html is not a second way in (404)" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/index.html)\" = 404 ]"
   check "an unknown path /nope is 404, not the portal" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/nope)\" = 404 ]"
-  check "/parts-db -> 308 /parts-db/" "[ \"\$(c -o /dev/null -w '%{http_code} %{redirect_url}' $U/parts-db)\" = '308 $U/parts-db/' ]"
+  check "retired /parts-db, /parts-db/ and /parts-db/x are 404 (no redirect, no proxy; ADR 0008)" "(for p in /parts-db /parts-db/ /parts-db/parts/; do [ \"\$(c -o /dev/null -w '%{http_code}' $U\$p)\" = 404 ] || exit 1; done)"
   check "/tax-healthcare -> 308 /tax-healthcare/" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/tax-healthcare)\" = 308 ]"
   check "/tax-healthcare/x/ reaches the tax stand-in with the prefix stripped" "c $U/tax-healthcare/accounts/login/ | python3 -I -c 'import json,sys; d=json.load(sys.stdin); assert d[\"app\"]==\"tax\" and d[\"path\"]==\"/accounts/login/\"'"
-  check "/parts-db/x reaches the parts-db stand-in with the prefix stripped" "c $U/parts-db/parts/ | python3 -I -c 'import json,sys; d=json.load(sys.stdin); assert d[\"app\"]==\"parts-db\" and d[\"path\"]==\"/parts/\"'"
   check "app sees Host cornil.fritz.box and X-Forwarded-Proto https" "c $U/tax-healthcare/ | python3 -I -c 'import json,sys; h=json.load(sys.stdin)[\"headers\"]; assert h[\"Host\"].startswith(\"cornil.fritz.box\") and h[\"X-Forwarded-Proto\"]==\"https\"'"
-  check "parts-db stand-in also sees Host cornil.fritz.box and X-Forwarded-Proto https" "c $U/parts-db/ | python3 -I -c 'import json,sys; h=json.load(sys.stdin)[\"headers\"]; assert h[\"Host\"].startswith(\"cornil.fritz.box\") and h[\"X-Forwarded-Proto\"]==\"https\"'"
   check "plain HTTP redirects to HTTPS" "[ \"\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ -H 'Host: cornil.fritz.box')\" = 308 ]"
   check "no Strict-Transport-Security header (HSTS stays off)" "! c -I $U/ | grep -qi strict-transport"
   check "reload accepts the same file (what make deploy does)" "XDG_DATA_HOME=$tmp/data XDG_CONFIG_HOME=$tmp/conf caddy reload --config $tmp/trial/Caddyfile --adapter caddyfile"

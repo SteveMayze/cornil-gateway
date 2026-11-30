@@ -156,9 +156,10 @@ The loopback case used a rootless throw-away listener rather than a rootful one:
 Internet-facing: nothing. Home network (LAN) sees only:  22 (SSH)   80, 443 (Caddy)
 
  device ──https──> Caddy (rootless container, user homeapps, network "gateway")
-                     ├─ /tax-healthcare/*  ──> tax-healthcare-tool-web:8000   (same network, by name)
-                     └─ /parts-db/*        ──> parts-db-web:8000              (same network, by name; ADR 0003)
+                     ├─ /                  ──> portal page (ADR 0004)
+                     └─ /tax-healthcare/*  ──> tax-healthcare-tool-web:8000   (same network, by name)
 ```
+(`/parts-db/*` went to `parts-db-web:8000` until parts-db was retired on 2026-11-30, ADR 0008; it is 404 now. Part-DB will reuse the address later.)
 - Gateway files on the server: `~/cornil-gateway/{config,caddy-data,caddy-config,backups}` and the units `~/.config/containers/systemd/{caddy.container,gateway.network}`, all owned by `homeapps`, written only by this repo.
 - One-time system changes (done by the owner with sudo): `/etc/sysctl.d/90-unprivileged-ports.conf`; the legacy Caddy stopped and archived under `/root/caddy-legacy-backup/`. Optional: `/etc/cornil/lan-ports.nft` and `cornil-lan-ports.service` (`docs/closing-plain-ports.md`).
 - Recovery: `docs/recovery.md`. Closing the old ports: `docs/closing-plain-ports.md`. Decisions: `docs/decisions/`.
@@ -166,7 +167,7 @@ Internet-facing: nothing. Home network (LAN) sees only:  22 (SSH)   80, 443 (Cad
 ## 11. G3 status
 - Tax upstream now by name (done, verified). parts-db's own redirects now carry `/parts-db/` (Part B works).
 - parts-db now rootless: `partsdb_upstream: parts-db-web:8000` (ADR 0003, 2026-11-01). The sections above on `host.containers.internal:8888` describe the earlier rootful route and the test behind ADR 0001; they are history.
-- Open: 8890 (tax request), 8889 (owner decommissions the rootful tax copy), 8891 (rootless parts-db publishes it; parts-db repo). 8888: closed, rootful parts-db stopped 2026-11-01.
+- Open: 8890 (tax request), 8889 (owner decommissions the rootful tax copy). 8888 and 8891: closed (parts-db retired and removed 2026-11-30, ADR 0008; both refuse connections from the Mac).
 
 ## 12. Shared platform: PostgreSQL (U1, not deployed)
 - Scope extended by ADR 0005; mount guard, locale and version by ADR 0006. Plain-language guide: `docs/postgres.md`.

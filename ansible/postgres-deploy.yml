@@ -163,4 +163,4 @@
       ansible.builtin.debug:
         msg: >-
           PostgreSQL {{ postgres_image.split(':')[-1] }} is running and healthy on the db network, data in {{ postgres_data_dir }}.
-          It has no databases for the apps yet: make pg-create-app APP=partsdb
+          It has no databases for the apps yet: make pg-create-app APP=myapp

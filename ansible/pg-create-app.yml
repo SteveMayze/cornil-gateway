@@ -1,6 +1,6 @@
 ---
 # Adds one application to the shared PostgreSQL: a login role and a database, both named <app>, plus the Podman
-# secret <app>-db-password. Run: make pg-create-app APP=partsdb      (no sudo)
+# secret <app>-db-password. Run: make pg-create-app APP=myapp      (no sudo)
 #
 # Safe to repeat. It never changes an existing role's password, never drops or deletes anything, and the
 # password is generated on the server and travels only through pipes (never on a command line, never printed).
@@ -15,7 +15,7 @@
         that:
           - app is defined
           - app is match('^[a-z][a-z0-9_]{1,30}$')
-        fail_msg: "Give APP=<name>, for example: make pg-create-app APP=partsdb (lower-case letters, digits and _ only)."
+        fail_msg: "Give APP=<name>, for example: make pg-create-app APP=myapp (lower-case letters, digits and _ only)."
       delegate_to: localhost
       run_once: true
 

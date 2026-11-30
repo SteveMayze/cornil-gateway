@@ -1,6 +1,6 @@
 # ADR 0003: parts-db is rootless; the gateway reaches it by container name
 
-Status: **Accepted** 2026-11-01 (owner asked for the switch; deployed and verified as reported)
+Status: **Superseded** 2026-11-30 by ADR 0008 (parts-db retired, replaced by Part-DB; the route and `partsdb_upstream` are gone). Originally accepted 2026-11-01 (owner asked for the switch; deployed and verified as reported)
 Date: 2026-11-01
 Supersedes: decision 8 of ADR 0001 (`host.containers.internal:8888`), which is now history.
 
