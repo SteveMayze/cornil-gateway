@@ -65,7 +65,7 @@ pg-backup-deploy:  ## Install the nightly PostgreSQL dump (scripts, service, tim
 pg-backup-now:  ## Take a PostgreSQL dump right now and list the dumps
 	$(ANSIBLE) ansible/pg-backup-now.yml
 
-pg-restore-drill:  ## Prove the newest dump restores (into a throw-away database; live data untouched). Optional: DB=partsdb DUMP=... FROM=scratch
+pg-restore-drill:  ## Prove the newest dump restores (into a throw-away database; live data untouched). Optional: DB=taxtool DUMP=... FROM=scratch
 	$(ANSIBLE) ansible/pg-restore-drill.yml $(if $(DB),-e db=$(DB)) $(if $(DUMP),-e dump=$(DUMP)) $(if $(FROM),-e from=$(FROM))
 
 pg-restore:  ## Replace a live database from a dump (asks you to type RESTORE; the old one is kept aside). make pg-restore DB=... DUMP=...
@@ -95,8 +95,8 @@ pg-deploy-check:  ## Rehearse pg-deploy without changing anything (ansible --che
 pg-status:  ## Read-only overview of PostgreSQL: health, databases, roles, secret names (no values)
 	$(ANSIBLE) ansible/postgres-status.yml
 
-pg-create-app:  ## Add an app's database, role and password secret (idempotent). make pg-create-app APP=partsdb
-	@test -n "$(APP)" || { echo "Give APP=<name>, for example: make pg-create-app APP=partsdb"; exit 1; }
+pg-create-app:  ## Add an app's database, role and password secret (idempotent). make pg-create-app APP=myapp
+	@test -n "$(APP)" || { echo "Give APP=<name>, for example: make pg-create-app APP=myapp"; exit 1; }
 	$(ANSIBLE) ansible/pg-create-app.yml -e app=$(APP)
 
 quadlet-dryrun:  ## Ask the server's Quadlet generator to translate our unit files (prints only)
