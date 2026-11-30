@@ -159,7 +159,7 @@ Internet-facing: nothing. Home network (LAN) sees only:  22 (SSH)   80, 443 (Cad
                      ├─ /                  ──> portal page (ADR 0004)
                      └─ /tax-healthcare/*  ──> tax-healthcare-tool-web:8000   (same network, by name)
 ```
-(`/parts-db/*` went to `parts-db-web:8000` until parts-db was retired on 2026-11-30, ADR 0008; it is 404 now. Part-DB will reuse the address later.)
+(`/parts-db/*` went to `parts-db-web:8000` until parts-db was retired on 2026-11-30, ADR 0008; it is 404 now and stays so. Part-DB will be served at `/part-db/` later, ADR 0009.)
 - Gateway files on the server: `~/cornil-gateway/{config,caddy-data,caddy-config,backups}` and the units `~/.config/containers/systemd/{caddy.container,gateway.network}`, all owned by `homeapps`, written only by this repo.
 - One-time system changes (done by the owner with sudo): `/etc/sysctl.d/90-unprivileged-ports.conf`; the legacy Caddy stopped and archived under `/root/caddy-legacy-backup/`. Optional: `/etc/cornil/lan-ports.nft` and `cornil-lan-ports.service` (`docs/closing-plain-ports.md`).
 - Recovery: `docs/recovery.md`. Closing the old ports: `docs/closing-plain-ports.md`. Decisions: `docs/decisions/`.

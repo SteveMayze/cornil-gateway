@@ -1,6 +1,6 @@
 # ADR 0008: parts-db retired, replaced by Part-DB
 
-Status: **Accepted** 2026-11-30 (owner decision; deployed and verified as reported below)
+Status: **Accepted** 2026-11-30 (owner decision; deployed and verified as reported below). **Superseded in part** 2026-11-30 by ADR 0009: the address reuse in point 2 (Part-DB is served at `/part-db/`, and `/parts-db/` stays 404).
 Date: 2026-11-30
 Supersedes: the parts-db parts of ADR 0003 (the upstream `parts-db-web:8000` and its rollback value). ADR 0003 stays as history.
 
@@ -10,6 +10,7 @@ The owner replaces the self-written parts-db with Part-DB (an existing open-sour
 ## Decision
 1. **Route and portal.** The `/parts-db` redirect and `handle_path` block, the variable `partsdb_upstream` and the "Parts DB" portal entry are removed. `/parts-db`, `/parts-db/` and anything below now return 404. For the record, the removed values were `partsdb_upstream: parts-db-web:8000` (ADR 0003) and, before that, `host.containers.internal:8888` (ADR 0001); neither is a rollback any more, because the app no longer exists.
 2. **Path reused later.** The owner chose to reuse the address `/parts-db/` for Part-DB when it is put behind the gateway (a separate step with its own route, upstream variable, portal entry and tests). To avoid confusion in logs, dumps and backups, Part-DB uses its **own internal names** (container, database, role, secret, folders), not `parts-db-web`, `partsdb` or `/u01/data/parts-db`. Whether Part-DB works under a sub-path is not verified yet.
+   - *Superseded in part by ADR 0009 (2026-11-30): Part-DB is served at `/part-db/`, not `/parts-db/`; `/parts-db/` stays 404. The own-internal-names rule above still applies.*
 3. **Backups.** `/u01/data/parts-db/backups` is removed from the default `restic_backup_paths`; the owner removed it from `local/vars.yml`, and the live `restic-backup.service` mounts only `/u01/data/backups` and `/u01/data/tax-healthcare-tool/backups`. `make pg-restore-drill` without `DB=` now drills `taxtool` only.
 4. **Database.** Dropped by the owner as the superuser via `podman exec` (this repository's playbooks never drop anything), after the old container was stopped and no session was connected: `DROP DATABASE partsdb; DROP ROLE partsdb;`. A last dump was taken first. The Podman secret `partsdb-db-password` was removed by the Part-DB session. The owner then deleted the old dump folder `/u01/data/backups/postgres/partsdb` (14 dumps). Copies remain only in the restic snapshots on the NAS until restic's retention (7 daily, 5 weekly, 12 monthly) ages them out.
 

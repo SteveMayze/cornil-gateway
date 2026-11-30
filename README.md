@@ -5,7 +5,7 @@ It serves one Django app over HTTPS:
 
 - `https://cornil.fritz.box/tax-healthcare` (repo: SteveMayze/Tax-and-KK-Tool)
 
-The old parts-db app was retired on 2026-11-30 (ADR 0008); `/parts-db/` returns 404. Its replacement, Part-DB, will reuse that address in a later step, with its own internal names.
+The old parts-db app was retired on 2026-11-30 (ADR 0008); `/parts-db/` returns 404. Its replacement, Part-DB, will be served at `/part-db/` in a later step, with its own internal names (ADR 0009). No redirect from the old address.
 
 No other repository may contain Caddy configuration or write to the proxy's files.
 
