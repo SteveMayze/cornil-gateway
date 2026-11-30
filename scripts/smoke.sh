@@ -18,8 +18,8 @@ echo "Gateway at $base"
 out=$(req "$base/"); code=${out%% *}
 page="${TMPDIR:-/tmp}"/smoke.$$
 if [ "$code" = 200 ] && grep -q '<title>Cornil</title>' "$page" \
-   && grep -q 'href="/tax-healthcare/"' "$page" && ! grep -q 'parts-db' "$page"; then
-  ok "/ answers 200 with the portal page, links to the tax app, no parts-db (certificate trusted)"
+   && grep -q 'href="/tax-healthcare/"' "$page" && grep -q 'href="/part-db/"' "$page" && ! grep -q 'parts-db' "$page"; then
+  ok "/ answers 200 with the portal page, links to the tax app and Part-DB, no parts-db (certificate trusted)"
 else bad "/ -> $out (expected the portal page: if you still see the old one-line text, run make deploy)"; fi
 
 out=$(req "$base/tax-healthcare"); code=${out%% *}
@@ -29,6 +29,18 @@ out=$(req "$base/tax-healthcare/"); code=${out%% *}
 case "$out" in
   200*|30[1237]*login*) ok "/tax-healthcare/ -> $out" ;;
   *) bad "/tax-healthcare/ expected its login page or a redirect to it -> $out" ;;
+esac
+
+out=$(req "$base/part-db"); code=${out%% *}
+[ "$code" = 308 ] && ok "/part-db redirects (308) to /part-db/" || bad "/part-db -> $out (expected 308: run make deploy)"
+
+# Until Part-DB's container runs, Caddy answers 502. Set PARTDB_PENDING=1 to report that without failing.
+out=$(req "$base/part-db/"); code=${out%% *}
+case "$out" in
+  200*|30[1237]*/part-db/*) ok "/part-db/ -> $out" ;;
+  502*) if [ "${PARTDB_PENDING:-0}" = 1 ]; then echo "  wait  /part-db/ -> 502 (Part-DB container not running yet; PARTDB_PENDING=1)"
+        else bad "/part-db/ -> 502: Caddy cannot reach part-db-web (container down, or not on the gateway network)"; fi ;;
+  *) bad "/part-db/ expected its start page or a redirect under /part-db/ -> $out" ;;
 esac
 
 # parts-db was retired (ADR 0008): its old paths must be gone, not redirected or proxied.

@@ -13,10 +13,18 @@
 	tls internal
 	encode zstd gzip
 
+	redir /part-db /part-db/ 308
 	redir /tax-healthcare /tax-healthcare/ 308
 
 	# handle_path strips the prefix; each app generates prefixed URLs itself.
 	# Caddy keeps the Host header and adds X-Forwarded-Proto/-For/-Host.
+	# Part-DB (Symfony, ADR 0009/0010): handle_path strips the prefix and Part-DB rebuilds its URLs from
+	# X-Forwarded-Prefix. header_up REPLACES any value a client sent, so a visitor cannot inject another prefix.
+	handle_path /part-db/* {
+		reverse_proxy {{ partdb_upstream }} {
+			header_up X-Forwarded-Prefix /part-db
+		}
+	}
 	handle_path /tax-healthcare/* {
 		reverse_proxy {{ tax_upstream }}
 	}

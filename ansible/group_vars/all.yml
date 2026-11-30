@@ -15,6 +15,9 @@ caddy_image: docker.io/library/caddy:2.11.2
 # Tax app: by container name on the shared `gateway` network (the port INSIDE the container). Needs the tax
 #   unit to have Network=gateway.network. Before that it was host.containers.internal:8890.
 tax_upstream: tax-healthcare-tool-web:8000
+# Part-DB (ADR 0009, 0010): container `part-db-web` on the `gateway` network, port 80 INSIDE the container
+#   (the official image's Apache). It publishes no port on the host; it is reachable only through Caddy.
+partdb_upstream: part-db-web:80
 
 caddy_data_backups_to_keep: 7
 
@@ -27,6 +30,10 @@ gateway_portal_dir: /etc/caddy/portal
 # ansible/templates/Caddyfile.j2 (scripts/test.sh checks this). `icon` is a short emoji or a few characters.
 # To add an app: add its handle_path block and upstream variable to the Caddyfile template, then add an entry here.
 portal_apps:
+  - name: Part-DB
+    path: /part-db/
+    icon: "🔩"
+    description: Electronics parts on hand and where they are stored.
   - name: Tax & Healthcare
     path: /tax-healthcare/
     icon: "🧾"
@@ -93,6 +100,9 @@ restic_keep_monthly: 12
 restic_backup_paths:
   - /u01/data/backups
   - /u01/data/tax-healthcare-tool/backups
+  - /u01/data/part-db/backups
+# Every folder listed must EXIST on the server: Podman refuses to mount a missing folder, and then every restic
+# run fails. Add a new app's folder to local/vars.yml only after the app has created it.
 # Extra Podman secrets the chosen target needs, as {secret: <podman secret name>, env: <variable name>} pairs
 # (for example an S3 bucket's access key). Empty for an SFTP target that uses a key file.
 restic_extra_secrets: []

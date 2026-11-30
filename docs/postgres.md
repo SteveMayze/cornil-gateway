@@ -19,7 +19,7 @@ Status: **live.** Built in Phase U1, deployed in U2 (2026-11-03, PostgreSQL 17.1
 What normal looks like:
 - `make pg-deploy`: ends with a line saying PostgreSQL 17.x is running and healthy. If it stops with "/u01 is not a mounted disk": the USB disk is not mounted; nothing was written (see `docs/recovery.md`).
 - `make pg-status`: "u01 mounted: yes", "health: healthy", "published ports: 0 (must be 0)", the three secret names (names only), and the durability line showing `on` three times.
-- `make pg-create-app APP=myapp`: ends with "role and database ready". Running it again changes nothing. It never changes an existing password and never deletes anything.
+- `make pg-create-app APP=myapp`: ends with "role and database ready". Running it again changes nothing. It never changes an existing password and never deletes anything. Its summary also shows a migration probe (`PROBE_OK <n>`): as the app's role, inside a transaction that is rolled back, it creates a table and an ICU collation in schema `public`, which proves the app's migrations will be allowed to.
 - If it fails: read the message under the failed task. The most common causes are PostgreSQL not healthy yet (wait a minute, run again) and the disk not mounted.
 
 ## How an app connects
