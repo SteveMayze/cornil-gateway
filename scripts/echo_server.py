@@ -6,7 +6,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class Echo(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = json.dumps({"app": sys.argv[2], "path": self.path, "headers": dict(self.headers)}).encode()
+        # "header_lists" shows every copy of each header, so a test can tell "replaced" from "appended".
+        lists = {k: self.headers.get_all(k) for k in set(self.headers.keys())}
+        body = json.dumps({"app": sys.argv[2], "path": self.path, "headers": dict(self.headers),
+                           "header_lists": lists}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
