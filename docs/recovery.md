@@ -65,13 +65,13 @@ Symptoms: `make pg-status` says "u01 mounted: NO"; the apps are down (they refus
 `make pg-status` shows the newest dump per database and its age in hours; anything over about 30 hours is late. Run `make pg-backup-now`: it prints `DUMP_OK` lines or the error. The usual causes are `/u01` not mounted (7.1) and PostgreSQL not healthy. The timer catches up by itself after downtime (`Persistent=true`).
 
 ### 7.3 Proving a backup works: the restore drill (quarterly rehearsal)
-Run `make pg-restore-drill` (all app databases) or `make pg-restore-drill DB=partsdb`. It restores the newest dump into a throw-away database, compares row counts with the dump, drops only that database and prints `DRILL_OK partsdb <dump name>`. Success looks like "row counts match for N tables" and `DRILL_OK`. If it prints `DRILL_FAILED`, the live database is untouched; keep the line that says which table differs and tell me. The full quarterly checklist is in 7.8.
+Run `make pg-restore-drill` (all app databases; today only `taxtool`) or `make pg-restore-drill DB=taxtool`. It restores the newest dump into a throw-away database, compares row counts with the dump, drops only that database and prints `DRILL_OK taxtool <dump name>`. Success looks like "row counts match for N tables" and `DRILL_OK`. If it prints `DRILL_FAILED`, the live database is untouched; keep the line that says which table differs and tell me. The full quarterly checklist is in 7.8.
 
 ### 7.4 Putting an older state back: restoring a database from a dump
-Use this when data was damaged or deleted. **Stop the app that uses the database first** (for example `systemctl --user stop parts-db-web.service` as the service user).
+Use this when data was damaged or deleted. **Stop the app that uses the database first** (for example `systemctl --user stop tax-healthcare-tool-web.service` as the service user; the Tax repo names its unit).
 1. Choose the dump: `make pg-status` shows the newest; the list is in `/u01/data/backups/postgres/<db>/`.
-2. `make pg-restore DB=partsdb DUMP=partsdb-20261103T021500Z.dump`, then type `RESTORE` when asked. It takes a safety dump of the current state, restores into a new database, checks the row counts, then renames: the current database becomes `partsdb_old_<time>` and the restored one becomes `partsdb`. Nothing is dropped.
-3. Start the app and check it. Keep `partsdb_old_<time>` until you are sure; deleting it is a manual administrator decision (`DROP DATABASE`, with a backup first); these tools never do it.
+2. `make pg-restore DB=taxtool DUMP=taxtool-20261130T021500Z.dump`, then type `RESTORE` when asked. It takes a safety dump of the current state, restores into a new database, checks the row counts, then renames: the current database becomes `taxtool_old_<time>` and the restored one becomes `taxtool`. Nothing is dropped.
+3. Start the app and check it. Keep `taxtool_old_<time>` until you are sure; deleting it is a manual administrator decision (`DROP DATABASE`, with a backup first); these tools never do it.
 Normal output ends with `RESTORE_OK`. If it stops earlier, the live database was not replaced; the message says what is left over.
 
 ### 7.5 The disk is dead: restoring onto a new disk from the offsite copy
@@ -79,7 +79,7 @@ Normal output ends with `RESTORE_OK`. If it stops earlier, the live database was
 1. Fit a new disk, format it ext4 with the label `u01` and mount it at `/u01` (same `fstab` line as before; administrator steps from the earlier setup).
 2. Recreate the folders: `make pg-deploy` (creates `/u01/data/postgres` and the dump folder, and starts an empty PostgreSQL; the superuser secret still exists on the eMMC).
 3. Fetch the newest snapshot from the offsite repository with the tested commands in `docs/offsite-backup.md` "Restoring", steps 1 and 2 (the NAS must be on). The restic password is still the Podman secret on the eMMC; if the eMMC was lost too, recreate it first with `make restic-secret NAME=restic-repo-password`, typing the **copy from your safe place**, and set up a new NAS key (`docs/offsite-backup-synology.md` B to D). Then copy the newest dump of each database from `$SCRATCH/backup/u01/data/backups/postgres/<db>/` into `/u01/data/backups/postgres/<db>/` (keep the file names).
-4. `make pg-create-app APP=partsdb` and `APP=taxtool` only if the roles do not exist (they do not on an empty server); then `make pg-restore DB=… DUMP=…`.
+4. `make pg-create-app APP=taxtool` (and each other app's name) only if the roles do not exist (they do not on an empty server); then `make pg-restore DB=… DUMP=…`.
 5. Restore each app's own archive into its folder as that app's repo describes, then start the apps.
 
 ### 7.6 The superuser secret is missing but the data exists
@@ -92,7 +92,7 @@ See `docs/disk-health.md` (what each line of `make disk-status` means and what t
 Do this once every three months (January, April, July, October). It takes about ten minutes and changes nothing that matters.
 1. `make pg-status`: `u01 mounted: yes`, container `healthy`, published ports `0`, the newest dump of every database younger than about 30 hours.
 2. `make pg-backup-now`: every database prints `DUMP_OK`.
-3. `make pg-restore-drill`: every database prints `DRILL_OK` and "row counts match for N tables". Expected: `partsdb` about 16 tables; `taxtool` about 25 tables.
+3. `make pg-restore-drill`: every database prints `DRILL_OK` and "row counts match for N tables". Expected: `taxtool` about 25 tables (`partsdb` was dropped 2026-11-30, ADR 0008).
    **Tax tool (`taxtool`).** Since 2026-11-29 the Tax tool keeps its data in `taxtool`; dumps from before then are about 1 KB (empty). Run `make pg-restore-drill DB=taxtool`. Pass: `DRILL_OK`, the newest dump dated within the last day, and "row counts match for N tables" with N about 25. `DRILL_OK` with 0 tables, or a `taxtool` dump under 10 KB, is a **failure** (the drill does not catch this itself): report it to a Tax tool session. The platform dump holds the database only. The app's own archives in `/u01/data/tax-healthcare-tool/backups/` (sent offsite by restic) also hold the stored original statements; check them in the Tax repo with `make restore-drill PORT=8890`.
 4. `make disk-status`: SMART overall result PASSED, no reallocated or pending sectors, no new USB resets or I/O errors (see `docs/disk-health.md`).
 5. **Offsite (on the NAS since 2026-11-09; switch the NAS on first):** `systemctl --user --failed` shows no restic unit and the last run of `restic-backup.service` succeeded; `restic check`; then fetch the newest snapshot into the scratch folder and compare it with the live folders (`docs/offsite-backup.md` "Restoring", steps 1 to 3), run `make pg-restore-drill FROM=scratch` (every database prints `DRILL_OK`), and empty the scratch folder (step 5 there). A skipped run (`Result: exec-condition`) only means the NAS was off at that slot. Also confirm you can still find your copy of the restic password outside the server. If the offsite step was not done, write "offsite not checked" in the log below; that is the most important line of the rehearsal.

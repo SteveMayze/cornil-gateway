@@ -1,6 +1,6 @@
 # PostgreSQL on cornil: the shared database
 
-Status: **live.** Built in Phase U1, deployed in U2 (2026-11-03, PostgreSQL 17.11). In use by parts-db (`partsdb`, since 2026-11-08) and the Tax and Healthcare Tool (`taxtool`, since 2026-11-29). Decisions: ADR 0005 (scope, layout, contract) and ADR 0006 (mount guard, locale, version).
+Status: **live.** Built in Phase U1, deployed in U2 (2026-11-03, PostgreSQL 17.11). In use by the Tax and Healthcare Tool (`taxtool`, since 2026-11-29). parts-db used `partsdb` from 2026-11-08 until it was retired on 2026-11-30; database, role and secret are dropped (ADR 0008). Decisions: ADR 0005 (scope, layout, contract) and ADR 0006 (mount guard, locale, version).
 
 ## What this is, in plain words
 - **PostgreSQL** is a database program. Your apps keep their data in it instead of in a single file (SQLite). It is stricter and safer when several things write at once, and it can be backed up while it runs.
@@ -14,20 +14,20 @@ Status: **live.** Built in Phase U1, deployed in U2 (2026-11-03, PostgreSQL 17.1
     make pg-deploy-check             # rehearse: shows what would change, changes nothing
     make pg-deploy                   # install PostgreSQL (an empty server). First start takes about a minute
     make pg-status                   # read-only overview
-    make pg-create-app APP=partsdb   # add an app's database, login and password secret. Safe to repeat
+    make pg-create-app APP=myapp     # add an app's database, login and password secret. Safe to repeat
 
 What normal looks like:
 - `make pg-deploy`: ends with a line saying PostgreSQL 17.x is running and healthy. If it stops with "/u01 is not a mounted disk": the USB disk is not mounted; nothing was written (see `docs/recovery.md`).
 - `make pg-status`: "u01 mounted: yes", "health: healthy", "published ports: 0 (must be 0)", the three secret names (names only), and the durability line showing `on` three times.
-- `make pg-create-app APP=partsdb`: ends with "role and database ready". Running it again changes nothing. It never changes an existing password and never deletes anything.
+- `make pg-create-app APP=myapp`: ends with "role and database ready". Running it again changes nothing. It never changes an existing password and never deletes anything.
 - If it fails: read the message under the failed task. The most common causes are PostgreSQL not healthy yet (wait a minute, run again) and the disk not mounted.
 
 ## How an app connects
 In the app's own Quadlet unit (in the app's repo, not here):
 
     Network=db.network
-    Secret=partsdb-db-password,type=env,target=DJANGO_DB_PASSWORD
-    Environment=DJANGO_DB_HOST=postgres  DJANGO_DB_PORT=5432  DJANGO_DB_NAME=partsdb  DJANGO_DB_USER=partsdb
+    Secret=taxtool-db-password,type=env,target=DJANGO_DB_PASSWORD
+    Environment=DJANGO_DB_HOST=postgres  DJANGO_DB_PORT=5432  DJANGO_DB_NAME=taxtool  DJANGO_DB_USER=taxtool
 
 (one `Environment=` line per variable in the real file). If `DJANGO_DB_HOST` is not set, the app uses SQLite as before. The unit also needs the `/u01` guard from ADR 0006 and `Wants=postgres.service` plus `After=postgres.service` (not `Requires=`, so restarting PostgreSQL does not restart the app).
 
