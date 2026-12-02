@@ -1,0 +1,15 @@
+---
+# Shared by deploy.yml and postgres-deploy.yml (ADR 0011): installs wait-for-default-route.service, which the
+# gateway and db network units wait for. Sets `route_wait_unit` so the caller can include it in its daemon-reload.
+# The folder's mode is left as it is (pg-backup-deploy and restic-deploy disagree about it; open item, not ours here).
+- name: Make sure the user's systemd folder exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+    state: directory
+
+- name: Install the unit that waits for an IPv4 default route before any container starts
+  ansible.builtin.template:
+    src: wait-for-default-route.service.j2
+    dest: "{{ ansible_facts['user_dir'] }}/.config/systemd/user/wait-for-default-route.service"
+    mode: "0644"
+  register: route_wait_unit

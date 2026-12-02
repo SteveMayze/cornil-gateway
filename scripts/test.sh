@@ -81,6 +81,24 @@ check "pg-create-app makes the role a non-superuser, revokes PUBLIC connect" "gr
 check "pg-create-app also closes the postgres maintenance database to PUBLIC" "grep -q 'REVOKE ALL ON DATABASE postgres FROM PUBLIC' ansible/pg-create-app.yml"
 check "quadlet-dryrun script sends the postgres and db units too" "grep -q 'postgres.container' scripts/quadlet-dryrun.sh && grep -q 'db.network' scripts/quadlet-dryrun.sh"
 
+echo "2a. Containers wait for an IPv4 default route at boot (ADR 0011)"
+W=$tmp/std/wait-for-default-route.service
+for n in gateway db; do
+  check "$n.network: Wants= and After= wait-for-default-route.service, in [Unit]" "awk '/^\\[/{s=\$0} s==\"[Unit]\" && /^Wants=wait-for-default-route.service\$/{w=1} s==\"[Unit]\" && /^After=wait-for-default-route.service\$/{a=1} END{exit !(w&&a)}' $tmp/std/$n.network"
+done
+check "wait unit: oneshot, stays active, start timeout longer than the wait" "grep -qx 'Type=oneshot' $W && grep -qx 'RemainAfterExit=yes' $W && grep -qx 'TimeoutStartSec=330' $W && grep -q 'lt 300 ' $W"
+render "$tmp/wait" -e default_route_wait_seconds=2
+# Run the rendered ExecStart as systemd would ($$ -> $) against a fake `ip`, so the real artifact is exercised.
+runwait() { # $1 = what the fake `ip -4 route show default` prints
+  mkdir -p "$tmp/fakebin"; printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$1" > "$tmp/fakebin/ip"; chmod +x "$tmp/fakebin/ip"
+  cmd=$(sed -n "s/^ExecStart=\\/bin\\/sh -c '\\(.*\\)'\$/\\1/p" "$tmp/wait/wait-for-default-route.service" | sed 's/\$\$/$/g')
+  PATH="$tmp/fakebin:$PATH" /bin/sh -c "$cmd"
+}
+check "wait unit (rendered, run): returns at once when a default route exists" "runwait 'default via 192.0.2.1 dev wlan0' | grep -qx 'IPv4 default route present after 0s'"
+check "wait unit (rendered, run): without a route, gives up after the limit and still exits 0" "out=\$(runwait ''); [ \$? = 0 ] && echo \"\$out\" | grep -q '^WARNING: no IPv4 default route after 2s'"
+check "deploy and postgres-deploy install the wait unit and reload systemd for it" "grep -q 'tasks/default-route-wait.yml' ansible/deploy.yml && grep -q 'tasks/default-route-wait.yml' ansible/postgres-deploy.yml && grep -q 'route_wait_unit.changed' ansible/deploy.yml && grep -q 'route_wait_unit.changed' ansible/postgres-deploy.yml"
+check "status reports whether containers reach the internet and the shared default route" "grep -q 'containers reach the internet:' ansible/status.yml && grep -q 'rootless-netns ip -4 route show default' ansible/status.yml"
+
 echo "2b-2. Backup units (rendered), then the backup tools and the disk health job run for real"
 D=$tmp/std
 check "dump service: mount guard, runs the installed script, retention numbers from group_vars" "grep -q '^ExecStartPre=/usr/bin/mountpoint -q /u01\$' $D/pg-dump.service && grep -q '^ExecStart=%h/cornil-platform/bin/pg-dump.sh' $D/pg-dump.service && grep -q '^Environment=KEEP_DAILY=14\$' $D/pg-dump.service && grep -q '^Environment=KEEP_MONTHLY=12\$' $D/pg-dump.service && grep -q '^Environment=BACKUP_ROOT=/u01/data/backups/postgres\$' $D/pg-dump.service"

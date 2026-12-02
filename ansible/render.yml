@@ -22,6 +22,7 @@
         - {src: gateway.network.j2, dest: gateway.network}
         - {src: caddy.container.j2, dest: caddy.container}
         - {src: db.network.j2, dest: db.network}
+        - {src: wait-for-default-route.service.j2, dest: wait-for-default-route.service}
         - {src: postgres.container.j2, dest: postgres.container}
         - {src: pg_hba.conf.j2, dest: pg_hba.conf}
         - {src: pg-dump.service.j2, dest: pg-dump.service}

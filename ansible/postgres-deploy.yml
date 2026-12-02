@@ -68,7 +68,7 @@
       ansible.builtin.file:
         path: "{{ postgres_backup_dir }}"
         state: directory
-        mode: "0750"
+        mode: "0700"  # same as pg-backup-deploy.yml; the live folder is 0700
 
     - name: Create the platform folders on the eMMC
       ansible.builtin.file:
@@ -115,6 +115,9 @@
         mode: "0600"
       register: hba
 
+    - name: Install the wait for an IPv4 default route (ADR 0011)
+      ansible.builtin.include_tasks: tasks/default-route-wait.yml
+
     - name: Install the db network unit
       ansible.builtin.template:
         src: db.network.j2
@@ -133,7 +136,7 @@
       ansible.builtin.systemd:
         scope: user
         daemon_reload: true
-      when: network_unit.changed or pg_unit.changed
+      when: network_unit.changed or pg_unit.changed or route_wait_unit.changed
 
     # ---- run -----------------------------------------------------------------------------------------
     - name: Restart PostgreSQL when its unit or pg_hba.conf changed while it was running
