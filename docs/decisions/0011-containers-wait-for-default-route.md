@@ -64,6 +64,9 @@ about one minute (Part-DB took about a minute more to turn healthy).
   (`docs/recovery.md` 8). `make status` shows it.
 - A route that disappears and comes back later (Wi-Fi reconnect) should not need a restart (expected, not tested): pasta keeps its own
   default route and forwards through the host's sockets, which follow the host's current routes.
+- *Update 2026-12-02 (ADR 0012):* the rootful Tax copy is removed and the host bridge `podman0` is gone, so a slow
+  boot can no longer make `pasta` copy that bridge. The wait unit stays: without it the namespace would still get no
+  default route.
 - Underlying causes left alone, owner's decisions: the server is on Wi-Fi (slow DHCP at boot; a cable would make
   this rare), and the rootful `podman0` bridge of the stale Tax copy (closing it: `docs/closing-plain-ports.md`).
   Why DHCP took more than 60 s was not investigated: the service user cannot read the system journal

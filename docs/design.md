@@ -167,7 +167,7 @@ Internet-facing: nothing. Home network (LAN) sees only:  22 (SSH)   80, 443 (Cad
 ## 11. G3 status
 - Tax upstream now by name (done, verified). parts-db's own redirects now carry `/parts-db/` (Part B works).
 - parts-db now rootless: `partsdb_upstream: parts-db-web:8000` (ADR 0003, 2026-11-01). The sections above on `host.containers.internal:8888` describe the earlier rootful route and the test behind ADR 0001; they are history.
-- Open: 8890 (tax request), 8889 (owner decommissions the rootful tax copy). 8888 and 8891: closed (parts-db retired and removed 2026-11-30, ADR 0008; both refuse connections from the Mac).
+- **G3 done 2026-12-02 (ADR 0012):** 8889 closed (rootful tax copy removed by the owner); 8890 listens on loopback only (Tax repo). 8888 and 8891: closed (parts-db retired and removed 2026-11-30, ADR 0008; both refuse connections from the Mac).
 
 ## 12. Shared platform: PostgreSQL (U1, not deployed)
 - Scope extended by ADR 0005; mount guard, locale and version by ADR 0006. Plain-language guide: `docs/postgres.md`.

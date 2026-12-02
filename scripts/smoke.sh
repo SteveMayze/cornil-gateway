@@ -1,6 +1,6 @@
 #!/bin/sh
 # Smoke test through the gateway, using the root certificate. Run with: make smoke
-# Checks: the gateway answers, each app path redirects to or serves its page, retired paths are 404, and HTTP redirects to HTTPS.
+# Checks: the gateway answers, each app path redirects to or serves its page, retired paths are 404, HTTP redirects to HTTPS, and the old direct app ports (8888-8891) do not answer.
 set -u
 HOST="${HOST:-cornil.fritz.box}"
 PORT="${HTTPS_PORT:-443}"
@@ -53,5 +53,10 @@ if [ "$HTTP_PORT" != "-" ]; then
   out=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' "http://$HOST:$HTTP_PORT/" 2>&1)
   case "$out" in 30[1278]*https://*) ok "plain HTTP on $HTTP_PORT redirects to HTTPS" ;; *) bad "http://$HOST:$HTTP_PORT/ -> $out" ;; esac
 fi
+# The old direct app ports must not answer from the LAN (G3; 8889 closed by ADR 0012). The gateway is the only door.
+for p in 8888 8889 8890 8891; do
+  out=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://$HOST:$p/" 2>/dev/null)
+  [ "$out" = 000 ] && ok "port $p does not answer (closed)" || bad "port $p answers (http $out): a plain-HTTP app port is open again"
+done
 rm -f "${TMPDIR:-/tmp}"/smoke.$$
 [ "$fail" = 0 ] && echo "SMOKE OK" || { echo "SMOKE FAILED"; exit 1; }
