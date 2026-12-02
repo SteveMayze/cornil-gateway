@@ -1,6 +1,6 @@
 # ADR 0011: Containers wait for an IPv4 default route at boot
 
-Status: **Accepted** 2026-12-02 (owner chose option A). Built and deployed; the reboot test is pending (see "Proof").
+Status: **Accepted** 2026-12-02 (owner chose option A). Built, deployed, and proven by a reboot the same day (see "Proof").
 Date: 2026-12-02
 Builds on: ADR 0001 (rootless Caddy), ADR 0005 (shared platform: `db` network, `postgres`).
 
@@ -75,5 +75,11 @@ about one minute (Part-DB took about a minute more to turn healthy).
   limit and still exits 0 without one.
 - On the server: the Quadlet generator passes the dependency into `gateway-network.service` and
   `db-network.service` (`make quadlet-dryrun`); `systemd-analyze --user verify` accepts the unit.
-- **Pending:** a reboot of the server, then `make status` shows the wait unit's log line, `yes` for internet and
-  for the default route; `part-db-web` resolves and fetches a public web site.
+- **Reboot test, 2026-12-02 12:09 (owner rebooted):** the wait unit logged `IPv4 default route present after 67s`.
+  Timeline (seconds after power-on): `NetworkManager-wait-online` timed out again (`exit-code`), `network-online.target`
+  73.0, wait unit done 82.2, `gateway-network`/`db-network` 83.0, the one `pasta` 83, `caddy` 84.1, `postgres` 84.4.
+  So without this unit the containers would again have started without a route: the DHCP lease over Wi-Fi takes
+  longer than wait-online's 60 s at **every** boot seen so far. After the boot: the namespace has
+  `default via … dev wlan0` and pasta's interface is `wlan0`; all four containers resolve a public name; `caddy` and
+  `part-db-web` fetch `https://example.com/` (HTTP 200); the `podman` network works; `make status` reports `yes`,
+  `yes` and the log line; `make smoke` OK.
