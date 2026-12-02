@@ -1,5 +1,7 @@
 # G3: closing the plain-HTTP ports 8888, 8889 and 8890
 
+**Update 2026-12-02 (ADR 0012): G3 is complete.** The owner removed the stale rootful Tax copy (8889). From the Mac 8888, 8889, 8890 and 8891 all refuse the connection; on the server only 22, 80, 443 listen on the network, and 8890 (rootless tax) listens on loopback only. `make smoke` now checks that these four ports stay closed. The optional firewall below is no longer needed; it stays as a record.
+
 **Update 2026-11-30 (ADR 0008):** parts-db is retired and removed (rootful leftovers too). Ports 8888 and 8891 refuse connections from the Mac. The `8888` entry in the optional firewall rule below is no longer needed. What remains open is 8889 and 8890 (tax).
 
 **Update 2026-11-29:** both apps now run rootless on the `gateway` network with their data on `/u01` and in PostgreSQL. The stale **rootful** Tax copy on 8889 (`/var/lib/tax-healthcare-tool`) is still there and still the owner's step (sudo; Tax repo `docs/podman-explained.md` section 7). Its data is not used by anything and was never migrated.
