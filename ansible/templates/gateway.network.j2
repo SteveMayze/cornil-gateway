@@ -1,3 +1,8 @@
 # Managed by cornil-gateway. A private rootless Podman network; containers on it find each other by name.
+# Wait for an IPv4 default route before this network, and so every container on it, starts (ADR 0011).
+[Unit]
+Wants=wait-for-default-route.service
+After=wait-for-default-route.service
+
 [Network]
 NetworkName=gateway

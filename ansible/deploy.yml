@@ -99,6 +99,9 @@
       changed_when: false
 
     # ---- quadlet files -----------------------------------------------------------------------------
+    - name: Install the wait for an IPv4 default route (ADR 0011)
+      ansible.builtin.include_tasks: tasks/default-route-wait.yml
+
     - name: Install the network unit
       ansible.builtin.template:
         src: gateway.network.j2
@@ -117,7 +120,7 @@
       ansible.builtin.systemd:
         scope: user
         daemon_reload: true
-      when: network_unit.changed or caddy_unit.changed
+      when: network_unit.changed or caddy_unit.changed or route_wait_unit.changed
 
     # ---- swap in the Caddyfile, reload, or put the old one back -------------------------------------
     # In --check mode nothing is written, so the steps that need the candidate file are skipped.

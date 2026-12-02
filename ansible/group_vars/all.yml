@@ -21,6 +21,11 @@ partdb_upstream: part-db-web:80
 
 caddy_data_backups_to_keep: 7
 
+# ADR 0011: how long the containers wait at boot for the server's IPv4 default route (Wi-Fi and DHCP can be slow),
+# and the public name `make status` looks up from inside Caddy to answer "containers reach the internet".
+default_route_wait_seconds: 300
+internet_check_name: example.com
+
 # The portal page served at https://<hostname>/ (ADR 0004).
 # Where Caddy finds the page INSIDE the container. deploy.yml writes it to <gateway_home>/config/portal/,
 # and <gateway_home>/config is already mounted read-only at /etc/caddy, so no unit change is needed.

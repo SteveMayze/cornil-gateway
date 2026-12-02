@@ -4,7 +4,8 @@ Every command runs on your Mac in the repo folder unless it says "on the server"
 
 ## 0. Quick triage
 ```
-make status          # what this does: read-only overview. Normal: unit active, container (healthy), network gateway
+make status          # what this does: read-only overview. Normal: unit active, container (healthy), network gateway,
+                     #   "containers reach the internet: yes" (if NO: section 8)
 make smoke           # what this does: tests the gateway end to end. Normal: SMOKE OK
 ```
 If `make status` cannot connect: the server is off or SSH is down; nothing here can help until it is back. After a **server reboot** run both commands; the gateway should have started on its own (linger is on). If it did not, run `make deploy`.
@@ -103,3 +104,23 @@ Do this once every three months (January, April, July, October). It takes about 
 | 2026-11-08 | steps 1-3 ok (`DRILL_OK` both databases); steps 4-5 not possible yet | first run, Phase U4; no offsite target; disk health bootstrap pending |
 | 2026-11-13 | read-only check: nightly dump ok (02:17), restic timer 3 runs a day, 9 of 10 runs ok since 2026-11-09 (one NAS-side connection failure, recovered) | not a full rehearsal; offsite restore proof, password-copy confirmation and `make disk-status` still open |
 | 2026-11-13 | offsite restore proof: snapshot `e668bb49` from the NAS into the scratch folder, 55 files and folders, `diff -rq` no `differ`; `make pg-restore-drill FROM=scratch` `DRILL_OK` both; `make disk-status` SMART PASSED, 0 USB resets; restic password copy outside the server: yes | Phase U4 close-out; skip-when-NAS-off proven the same day; first full quarterly rehearsal due January 2027 |
+
+## 8. Containers have no internet access (ADR 0011)
+**What you notice:** `make status` says `containers reach the internet: NO` or `shared container network has a default route: NO`; or an app feature that fetches something from the internet fails (for example Part-DB's info providers: `Could not resolve host`). The apps themselves still open normally on the home network.
+
+**Background in one paragraph.** All containers of the service user on the `gateway` and `db` networks share one small private network (a "network namespace"). One helper program, `pasta`, connects it to the server's real network. `pasta` copies the server's addresses and routes **once**, when the first container starts, and never learns later changes. If the server had no route to the internet at that moment (Wi-Fi still connecting at boot), the containers have none until `pasta` is started again, and that only happens when **every** container has stopped. Since ADR 0011 the containers wait at boot (up to 5 minutes) for the route, so this should only happen if the network was not ready within those 5 minutes.
+
+**Check first (read-only):**
+```
+make status   # what this does: the last three lines say whether containers reach the internet and why
+```
+`boot wait for the default route: WARNING ...` means the wait ran out at the last boot. If the server itself has no internet (router down, Wi-Fi off), fix that first: restarting the containers then would not help.
+
+**Repair (all four apps are unreachable for about a minute; no sudo).** On the server, as the service user:
+```
+systemctl --user stop part-db-web tax-healthcare-tool caddy postgres   # what this does: stops every container, apps first, database last
+pgrep -x pasta || echo "pasta gone"                                    # normal: "pasta gone". If a number shows, wait 10 s and ask again
+systemctl --user start postgres tax-healthcare-tool part-db-web caddy  # what this does: starts them again, database first
+```
+Then on your Mac: `make status` (expect `yes` twice) and `make smoke` (expect `SMOKE OK`; give Part-DB about a minute to turn healthy first, before that `/part-db/` may time out). If another container of the service user is running (`podman ps`), stop it too before checking for `pasta`. First done on 2026-12-02.
+

@@ -12,6 +12,18 @@
         echo "port limit: $(cat /proc/sys/net/ipv4/ip_unprivileged_port_start)"
         echo "data dir mode: $(stat -c %a ~/cornil-gateway/caddy-data 2>/dev/null || echo missing)"
         echo "last backup: $(ls -1t ~/cornil-gateway/backups 2>/dev/null | head -1 || true)"
+        # ADR 0011: can the containers reach the internet? Only asked while Caddy runs, so the shared container
+        # network already exists and these read-only checks do not create it.
+        if [ "$(podman inspect --format '{{ '{{' }}.State.Running{{ '}}' }}' caddy 2>/dev/null)" = true ]; then
+          inet=$(timeout 15 podman exec caddy nslookup {{ internet_check_name }} >/dev/null 2>&1 && echo yes || echo NO)
+          route=$(podman unshare --rootless-netns ip -4 route show default 2>/dev/null | grep -q . && echo yes || echo NO)
+        else
+          inet="unknown (caddy not running)"; route="unknown (caddy not running)"
+        fi
+        echo "containers reach the internet: $inet (public name lookup from caddy)"
+        echo "shared container network has a default route: $route"
+        echo "boot wait for the default route: $(journalctl --user -b -u wait-for-default-route.service -o cat 2>/dev/null | grep -E 'route present|WARNING' | tail -1 || true)"
+        case "$inet $route" in *NO*) echo "  -> see docs/recovery.md section 8 (containers have no internet access)";; esac
       register: out
       changed_when: false
     - name: Show

@@ -1,0 +1,19 @@
+# Managed by cornil-gateway (ADR 0011). Do not edit by hand: changes are overwritten on the next deploy.
+# A user unit of the service user (~/.config/systemd/user/), started by the gateway and db network units.
+#
+# Why: all rootless containers on the `gateway` and `db` networks share one network namespace, connected to the
+# outside by one `pasta` process. pasta copies the server's addresses and routes ONCE, when the first container
+# starts. On 2026-11-29 the Wi-Fi had no IPv4 address yet at that moment (NetworkManager-wait-online had timed
+# out), so the namespace got no default route and no container could reach the internet until all were restarted.
+# This unit holds back the network units, and so every container on them, until the server has an IPv4 default
+# route. If none appears within the limit it lets them start anyway: the apps stay reachable on the home network,
+# and `make status` then reports "containers reach the internet: NO" (fix: docs/recovery.md 8).
+[Unit]
+Description=Wait until the server has an IPv4 default route (internet access for the rootless containers)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# $$ is how a unit file writes a plain $ for the shell.
+ExecStart=/bin/sh -c 'i=0; while [ "$$i" -lt {{ default_route_wait_seconds }} ]; do if ip -4 route show default | grep -q .; then echo "IPv4 default route present after $${i}s"; exit 0; fi; sleep 1; i=$$((i+1)); done; echo "WARNING: no IPv4 default route after {{ default_route_wait_seconds }}s; starting the containers anyway. They will have no internet access until all of them are restarted (docs/recovery.md 8)."; exit 0'
+TimeoutStartSec={{ default_route_wait_seconds | int + 30 }}
