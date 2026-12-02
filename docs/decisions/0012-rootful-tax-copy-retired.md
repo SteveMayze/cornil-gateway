@@ -43,5 +43,7 @@ two Python base images.
 - The optional host firewall in `docs/closing-plain-ports.md` is no longer needed (kept as a record).
 - The Tax repo's own guide (`docs/podman-explained.md` sections 7 and 8) still describes the rootful copy; a Tax
   session should note that it is gone (its commands for the rootful setup no longer apply).
-- Not done: a reboot after the removal. The next routine reboot should show nothing coming back (no unit file is left
-  that could start it).
+- Reboot after the removal (owner, 2026-12-02 12:39): nothing came back. Listening 22, 80, 443, 8890 (loopback);
+  no `tax-healthcare-tool*` unit; no `podman0`; the ADR 0011 wait logged `IPv4 default route present after 61s`;
+  `make status` internet yes; `make smoke` OK once all four containers were healthy (about a minute after boot; a run
+  in the first minute fails on the apps still starting, not on the network).
