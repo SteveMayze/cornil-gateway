@@ -18,8 +18,8 @@ echo "Gateway at $base"
 out=$(req "$base/"); code=${out%% *}
 page="${TMPDIR:-/tmp}"/smoke.$$
 if [ "$code" = 200 ] && grep -q '<title>Cornil</title>' "$page" \
-   && grep -q 'href="/tax-healthcare/"' "$page" && grep -q 'href="/part-db/"' "$page" && ! grep -q 'parts-db' "$page"; then
-  ok "/ answers 200 with the portal page, links to the tax app and Part-DB, no parts-db (certificate trusted)"
+   && grep -q 'href="/tax-healthcare/"' "$page" && grep -q 'href="/part-db/"' "$page" && grep -q 'href="/part-import/"' "$page" && ! grep -q 'parts-db' "$page"; then
+  ok "/ answers 200 with the portal page, links to the tax app, Part-DB and part-import, no parts-db (certificate trusted)"
 else bad "/ -> $out (expected the portal page: if you still see the old one-line text, run make deploy)"; fi
 
 out=$(req "$base/tax-healthcare"); code=${out%% *}
@@ -41,6 +41,18 @@ case "$out" in
   502*) if [ "${PARTDB_PENDING:-0}" = 1 ]; then echo "  wait  /part-db/ -> 502 (Part-DB container not running yet; PARTDB_PENDING=1)"
         else bad "/part-db/ -> 502: Caddy cannot reach part-db-web (container down, or not on the gateway network)"; fi ;;
   *) bad "/part-db/ expected its start page or a redirect under /part-db/ -> $out" ;;
+esac
+
+out=$(req "$base/part-import"); code=${out%% *}
+[ "$code" = 308 ] && ok "/part-import redirects (308) to /part-import/" || bad "/part-import -> $out (expected 308: run make deploy)"
+
+# part-import (ADR 0013), like Part-DB above: PARTIMPORT_PENDING=1 accepts a 502 until its container runs.
+out=$(req "$base/part-import/"); code=${out%% *}
+case "$out" in
+  200*|30[1237]*/part-import/*) ok "/part-import/ -> $out" ;;
+  502*) if [ "${PARTIMPORT_PENDING:-0}" = 1 ]; then echo "  wait  /part-import/ -> 502 (part-import container not running yet; PARTIMPORT_PENDING=1)"
+        else bad "/part-import/ -> 502: Caddy cannot reach part-import-web (container down, or not on the gateway network)"; fi ;;
+  *) bad "/part-import/ expected its login page or a redirect under /part-import/ -> $out" ;;
 esac
 
 # parts-db was retired (ADR 0008): its old paths must be gone, not redirected or proxied.

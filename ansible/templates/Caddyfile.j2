@@ -14,6 +14,7 @@
 	encode zstd gzip
 
 	redir /part-db /part-db/ 308
+	redir /part-import /part-import/ 308
 	redir /tax-healthcare /tax-healthcare/ 308
 
 	# handle_path strips the prefix; each app generates prefixed URLs itself.
@@ -23,6 +24,17 @@
 	handle_path /part-db/* {
 		reverse_proxy {{ partdb_upstream }} {
 			header_up X-Forwarded-Prefix /part-db
+		}
+	}
+	# part-import (ADR 0013): invoices are uploaded here. Caddy passes on at most 25 MB (25,000,000 bytes) of a request
+	# and answers 413 to anything larger. The limit is for this route only.
+	handle_path /part-import/* {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy {{ partimport_upstream }} {
+			# The app rebuilds its URLs from this header; it replaces any value a client sent.
+			header_up X-Forwarded-Prefix /part-import
 		}
 	}
 	handle_path /tax-healthcare/* {
