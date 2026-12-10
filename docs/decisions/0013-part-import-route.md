@@ -1,6 +1,6 @@
 # ADR 0013: part-import web app served at /part-import/
 
-Status: **Proposed** 2026-12-10 (built and tested, not deployed; the owner decides when to deploy)
+Status: **Accepted** 2026-12-10 (route live; the app itself follows in the fork's PI9)
 Date: 2026-12-10
 Builds on: ADR 0004 (portal page), ADR 0010 (the Part-DB route, whose pattern this follows)
 
@@ -24,9 +24,9 @@ cookie (limited to the path `/part-import/`). It reaches Part-DB directly over t
 part-import keeps no data, so: no database or role (`make pg-create-app` is not run), no Podman secret in this
 repository, no change to `restic_backup_paths`, no change to the nightly dump.
 
-## Open: when to deploy (owner decision)
-Either now (`/part-import/` answers 502 and the portal shows a link that does not work yet), or after the Part-DB
-fork's phase PI9 reports a healthy container. ADR 0010 chose the second for Part-DB.
+## Deploy timing (owner decision 2026-12-10)
+Deploy the route now, before the app exists. Until the Part-DB fork's phase PI9 starts the container,
+`/part-import/` answers 502 and the portal link does not work yet. The owner ran `make deploy` on 2026-12-10.
 
 ## Verified 2026-12-10
 - Live, before any change: `/part-import`, `/part-import/` and `/part-import/healthz` are 404.
@@ -34,8 +34,9 @@ fork's phase PI9 reports a healthy container. ADR 0010 chose the second for Part
   stripped, exactly one `X-Forwarded-Prefix`, a client-sent `/evil` replaced, `/part-import-other` 404, an upload of
   25,000,000 bytes arrives complete, one byte more is 413 (with or without a declared size), the same upload still
   reaches Part-DB.
+- After the deploy, the owner's `PARTIMPORT_PENDING=1 make smoke`: `SMOKE OK`; `/part-import` 308, `/part-import/` 502
+  (expected), `/part-db/` and `/tax-healthcare/` answer as before.
 - Removing the `max_size` line or the `header_up` line makes tests fail.
 
 ## Not verified
-- part-import itself behind the proxy (needs its container).
-- `make smoke` against the live gateway (after deploy).
+- part-import itself behind the proxy: after PI9, `make smoke` **without** `PARTIMPORT_PENDING` must pass.

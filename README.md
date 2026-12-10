@@ -5,7 +5,7 @@ It serves these apps over HTTPS:
 
 - `https://cornil.fritz.box/tax-healthcare/` (repo: SteveMayze/Tax-and-KK-Tool)
 - `https://cornil.fritz.box/part-db/` (Part-DB, ADR 0009 and 0010)
-- `https://cornil.fritz.box/part-import/` (adds parts to Part-DB from supplier invoices, ADR 0013; built, **not deployed yet**; uploads up to 25 MB)
+- `https://cornil.fritz.box/part-import/` (adds parts to Part-DB from supplier invoices, ADR 0013; route live, 502 until the app is deployed; uploads up to 25 MB)
 
 The old parts-db app was retired on 2026-11-30 (ADR 0008); `/parts-db/` returns 404. Its replacement is Part-DB, with its own internal names (ADR 0009). No redirect from the old address.
 
