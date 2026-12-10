@@ -18,6 +18,9 @@ tax_upstream: tax-healthcare-tool-web:8000
 # Part-DB (ADR 0009, 0010): container `part-db-web` on the `gateway` network, port 80 INSIDE the container
 #   (the official image's Apache). It publishes no port on the host; it is reachable only through Caddy.
 partdb_upstream: part-db-web:80
+# part-import (ADR 0013): container `part-import-web` on the `gateway` network, port 8000 INSIDE the container.
+#   No published port. It talks to Part-DB directly over the same network, not through Caddy.
+partimport_upstream: part-import-web:8000
 
 caddy_data_backups_to_keep: 7
 
@@ -43,11 +46,10 @@ portal_apps:
     path: /tax-healthcare/
     icon: "🧾"
     description: Multi-country income overview for health insurance and the German tax return.
-  # Example of a third app (remove the leading "# " and add its route in the Caddyfile template):
-  # - name: Example App
-  #   path: /example-app/
-  #   icon: "🏠"
-  #   description: One line saying what it is for.
+  - name: Part import
+    path: /part-import/
+    icon: "📥"
+    description: Add parts to Part-DB from supplier invoices and order exports.
 
 # ---- Shared platform: PostgreSQL (ADR 0005 and 0006) -------------------------------------------------------
 # Official image, pinned to an exact tag (never `latest`). The `-trixie` variant is Debian 13, like the host.

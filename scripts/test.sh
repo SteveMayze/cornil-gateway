@@ -124,17 +124,19 @@ else
   render "$tmp/trial" -e gateway_http_port=18080 -e gateway_https_port=18443 \
          -e tax_upstream=127.0.0.1:18882 \
          -e partdb_upstream=127.0.0.1:18883 \
+         -e partimport_upstream=127.0.0.1:18884 \
          -e gateway_portal_dir=$tmp/trial/portal
   check "caddy validate (rendered Caddyfile)" "caddy validate --config $tmp/trial/Caddyfile --adapter caddyfile"
   python3 -I scripts/echo_server.py 18882 tax &
   python3 -I scripts/echo_server.py 18883 partdb &
+  python3 -I scripts/echo_server.py 18884 partimport &
   XDG_DATA_HOME=$tmp/data XDG_CONFIG_HOME=$tmp/conf caddy run --config $tmp/trial/Caddyfile --adapter caddyfile >"$tmp/caddy.log" 2>&1 &
   for i in $(seq 1 40); do [ -s "$tmp/data/caddy/pki/authorities/local/root.crt" ] && curl -s -o /dev/null http://127.0.0.1:18080/ && break; sleep 0.5; done
   cert=$tmp/data/caddy/pki/authorities/local/root.crt
   c() { curl -s --cacert "$cert" --resolve cornil.fritz.box:18443:127.0.0.1 "$@"; }
   U=https://cornil.fritz.box:18443
   check "/ answers 200 text/html over HTTPS with the internal CA" "[ \"\$(c -o /dev/null -w '%{http_code} %{content_type}' $U/)\" = '200 text/html; charset=utf-8' ]"
-  check "/ is the portal page with links to Part-DB and the tax app and none to the retired parts-db" "c $U/ | grep -q '<title>Cornil</title>' && c $U/ | grep -q 'href=\"/tax-healthcare/\"' && c $U/ | grep -q 'href=\"/part-db/\"' && ! c $U/ | grep -q 'parts-db'"
+  check "/ is the portal page with links to Part-DB, part-import and the tax app and none to the retired parts-db" "c $U/ | grep -q '<title>Cornil</title>' && c $U/ | grep -q 'href=\"/tax-healthcare/\"' && c $U/ | grep -q 'href=\"/part-db/\"' && c $U/ | grep -q 'href=\"/part-import/\"' && ! c $U/ | grep -q 'parts-db'"
   check "/ carries the security headers" "h=\$(c -I $U/ | tr -d '\\r' | tr 'A-Z' 'a-z'); echo \"\$h\" | grep -q '^x-content-type-options: nosniff' && echo \"\$h\" | grep -q '^referrer-policy: no-referrer' && echo \"\$h\" | grep -q '^content-security-policy: default-src .none.'"
   check "/index.html is not a second way in (404)" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/index.html)\" = 404 ]"
   check "an unknown path /nope is 404, not the portal" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/nope)\" = 404 ]"
@@ -146,6 +148,19 @@ else
   check "Part-DB gets exactly one X-Forwarded-Prefix: /part-db, plus Host and X-Forwarded-Proto https" "c $U/part-db/ | python3 -I -c 'import json,sys; d=json.load(sys.stdin); l=d[\"header_lists\"]; h=d[\"headers\"]; assert l.get(\"X-Forwarded-Prefix\")==[\"/part-db\"], l; assert h[\"Host\"].startswith(\"cornil.fritz.box\") and h[\"X-Forwarded-Proto\"]==\"https\"'"
   check "a client-sent X-Forwarded-Prefix is replaced, not passed on or appended" "c -H 'X-Forwarded-Prefix: /evil' $U/part-db/ | python3 -I -c 'import json,sys; l=json.load(sys.stdin)[\"header_lists\"]; assert l.get(\"X-Forwarded-Prefix\")==[\"/part-db\"], l'"
   check "/part-db-other is not Part-DB (404; the route matches only /part-db and /part-db/...)" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/part-db-other)\" = 404 ]"
+  check "Caddyfile sends part-import to part-import-web:8000 by default" "grep -q 'reverse_proxy part-import-web:8000' $tmp/std/Caddyfile"
+  check "/part-import -> 308 /part-import/" "[ \"\$(c -o /dev/null -w '%{http_code} %{redirect_url}' $U/part-import)\" = '308 $U/part-import/' ]"
+  check "/part-import/x reaches the part-import stand-in with the prefix stripped" "c $U/part-import/healthz | python3 -I -c 'import json,sys; d=json.load(sys.stdin); assert d[\"app\"]==\"partimport\" and d[\"path\"]==\"/healthz\"'"
+  check "part-import gets exactly one X-Forwarded-Prefix: /part-import, plus Host and X-Forwarded-Proto https" "c $U/part-import/ | python3 -I -c 'import json,sys; d=json.load(sys.stdin); l=d[\"header_lists\"]; h=d[\"headers\"]; assert l.get(\"X-Forwarded-Prefix\")==[\"/part-import\"], l; assert h[\"Host\"].startswith(\"cornil.fritz.box\") and h[\"X-Forwarded-Proto\"]==\"https\"'"
+  check "part-import: a client-sent X-Forwarded-Prefix is replaced, not passed on or appended" "c -H 'X-Forwarded-Prefix: /evil' $U/part-import/ | python3 -I -c 'import json,sys; l=json.load(sys.stdin)[\"header_lists\"]; assert l.get(\"X-Forwarded-Prefix\")==[\"/part-import\"], l'"
+  check "/part-import-other is not part-import (404)" "[ \"\$(c -o /dev/null -w '%{http_code}' $U/part-import-other)\" = 404 ]"
+  # The size limit, with real uploads: Caddy's 25MB is 25,000,000 bytes.
+  head -c 25000000 /dev/zero >"$tmp/at-limit"; head -c 25000001 /dev/zero >"$tmp/over-limit"
+  check "part-import: an upload of exactly 25 MB arrives complete" "c --data-binary @$tmp/at-limit $U/part-import/ | python3 -I -c 'import json,sys; assert json.load(sys.stdin)[\"body_bytes\"]==25000000'"
+  check "part-import: an upload without a declared size arrives complete" "c -X POST -T - $U/part-import/ <$tmp/at-limit | python3 -I -c 'import json,sys; assert json.load(sys.stdin)[\"body_bytes\"]==25000000'"
+  check "part-import: one byte more is refused with 413" "[ \"\$(c -o /dev/null -w '%{http_code}' --data-binary @$tmp/over-limit $U/part-import/)\" = 413 ]"
+  check "part-import: too large without a declared size is refused with 413 too" "[ \"\$(c -o /dev/null -w '%{http_code}' -X POST -T - $U/part-import/ <$tmp/over-limit)\" = 413 ]"
+  check "the size limit is for part-import only (the same upload reaches Part-DB)" "c --data-binary @$tmp/over-limit $U/part-db/ | python3 -I -c 'import json,sys; assert json.load(sys.stdin)[\"body_bytes\"]==25000001'"
   check "the tax app does not receive X-Forwarded-Prefix (header is scoped to the Part-DB route)" "c $U/tax-healthcare/ | python3 -I -c 'import json,sys; l=json.load(sys.stdin)[\"header_lists\"]; assert \"X-Forwarded-Prefix\" not in l, l'"
   check "app sees Host cornil.fritz.box and X-Forwarded-Proto https" "c $U/tax-healthcare/ | python3 -I -c 'import json,sys; h=json.load(sys.stdin)[\"headers\"]; assert h[\"Host\"].startswith(\"cornil.fritz.box\") and h[\"X-Forwarded-Proto\"]==\"https\"'"
   check "plain HTTP redirects to HTTPS" "[ \"\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ -H 'Host: cornil.fritz.box')\" = 308 ]"

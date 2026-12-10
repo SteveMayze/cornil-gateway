@@ -1,24 +1,26 @@
 # cornil-gateway
 
 The single owner of the Caddy reverse proxy on the home server `cornil` (`cornil.fritz.box`).
-It serves one Django app over HTTPS:
+It serves these apps over HTTPS:
 
-- `https://cornil.fritz.box/tax-healthcare` (repo: SteveMayze/Tax-and-KK-Tool)
+- `https://cornil.fritz.box/tax-healthcare/` (repo: SteveMayze/Tax-and-KK-Tool)
+- `https://cornil.fritz.box/part-db/` (Part-DB, ADR 0009 and 0010)
+- `https://cornil.fritz.box/part-import/` (adds parts to Part-DB from supplier invoices, ADR 0013; route live, 502 until the app is deployed; uploads up to 25 MB)
 
-The old parts-db app was retired on 2026-11-30 (ADR 0008); `/parts-db/` returns 404. Its replacement, Part-DB, will be served at `/part-db/` in a later step, with its own internal names (ADR 0009). No redirect from the old address.
+The old parts-db app was retired on 2026-11-30 (ADR 0008); `/parts-db/` returns 404. Its replacement is Part-DB, with its own internal names (ADR 0009). No redirect from the old address.
 
 No other repository may contain Caddy configuration or write to the proxy's files.
 
 Since ADR 0005 this repository also owns the **shared platform** on the server: the `db` network and one PostgreSQL container with a database and login per app (`docs/postgres.md`). Deployed in Phase U2 (2026-11-03). The Tax and Healthcare Tool uses it (database `taxtool`, since 2026-11-29); its files live on `/u01`. parts-db used the database `partsdb` from 2026-11-08 until it was retired and the database dropped on 2026-11-30 (ADR 0008). The migration plan is closed: `docs/prompts/CLOSEOUT-2026-11-29.md`.
 
-**Status:** live. The gateway serves the portal and the tax app on ports 80 and 443. Closing the old plain-HTTP ports is described in `docs/closing-plain-ports.md`; recovery in `docs/recovery.md`.
+**Status:** live. The gateway serves the portal, the tax app and Part-DB on ports 80 and 443. Closing the old plain-HTTP ports is described in `docs/closing-plain-ports.md`; recovery in `docs/recovery.md`.
 
 ## The portal page
 `https://cornil.fritz.box/` shows a small page that links to each application (ADR 0004). Any other path that is not an app returns 404.
 
 To add an application to the page:
 1. In `ansible/templates/Caddyfile.j2`, add its `redir` line and `handle_path` block (copy the existing tax-healthcare ones), and add its `*_upstream` variable to `ansible/group_vars/all.yml`.
-2. In the same file, add one entry to `portal_apps` (name, path, icon, description). There is a commented example.
+2. In the same file, add one entry to `portal_apps` (name, path, icon, description).
 3. `make check` fails if a listed path has no route, no redirect or no link on the page.
 4. `make deploy`. Caddy is reloaded in place; nothing restarts.
 
