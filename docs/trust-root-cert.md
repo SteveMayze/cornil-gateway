@@ -41,6 +41,25 @@ Check: open `https://cornil.fritz.box/` in Safari.
    Or, in an administrator PowerShell: `certutil -addstore -f ROOT cornil-root.crt`
 2. Restart the browser. Edge and Chrome use it. Firefox: set `security.enterprise_roots.enabled` to `true` in `about:config`.
 
+## KiCad (parts from Part-DB)
+KiCad reads parts from Part-DB at `https://cornil.fritz.box/part-db/en/kicad-api/`. It works over HTTPS on Windows and macOS once the root certificate is installed as described above (tested 2026-12-31). It does not need plain HTTP.
+
+1. Install the root certificate on the computer (sections above).
+2. **macOS only:** allow KiCad to reach devices in your home network: **System Settings > Privacy & Security > Local Network**, switch **KiCad** on. Without this, macOS blocks the connection, whatever the certificate.
+3. In Part-DB, create a **Read-Only** API token for this computer only, so that you can revoke it without affecting the others. Put it in that computer's `.kicad_httplib` file. That file holds a secret: never commit it.
+4. Restart KiCad and open the symbol chooser. The Part-DB categories should appear.
+
+**If KiCad shows `API responded with error code: 0`:** it got no answer at all. That can be the network permission **or** the certificate. Check in this order:
+- **macOS:** switch KiCad off and on again under **Local Network**, even if it is already on, then restart KiCad. This was the cause on the MacBook. Some Mac users report that the permission stops working after a restart until it is switched off and on.
+- Open `https://cornil.fritz.box/` in Safari (macOS) or Edge (Windows). A warning there means the certificate is missing or is the wrong one: compare the fingerprint.
+- If the browser shows no warning and KiCad still fails, start KiCad from Terminal (macOS). What this does: writes KiCad's connection log to a file and hides the token. Adjust the path if KiCad is installed elsewhere.
+  ```
+  KICAD_CURL_VERBOSE=1 /Applications/KiCad/KiCad.app/Contents/MacOS/kicad 2>&1 | sed -E 's/([Aa]uthorization:).*/\1 <hidden>/' > ~/kicad-network.log
+  ```
+  Programs started from Terminal do not need the network permission. So if KiCad works this way but not from the Dock, the permission is the cause.
+
+An error code of 401 or 403 is different: the connection works, but the token or its user's permissions are wrong.
+
 ## Checking it worked
 From your Mac, with the file in `local/`: `make smoke` (add `HTTPS_PORT=8443 HTTP_PORT=8080` while the gateway is still on the trial ports). It uses the file directly and does not prove a device trusts it; for that, open the address on the device.
 
